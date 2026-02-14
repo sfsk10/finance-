@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lifecycle Asset Allocation Calculator</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #242836;
+    --border: #2e3345;
+    --text: #e1e4ed;
+    --text-dim: #8b90a0;
+    --accent: #6c8cff;
+    --accent-dim: #4a6ad4;
+    --green: #4ccea0;
+    --yellow: #f0c060;
+    --red: #e86060;
+    --orange: #e89050;
+    --radius: 8px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+  h1 {
+    font-size: 1.6rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    margin-bottom: 32px;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+  }
+  .panel-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-title .num {
+    background: var(--accent-dim);
+    color: #fff;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .field {
+    margin-bottom: 16px;
+  }
+  .field:last-child { margin-bottom: 0; }
+  label {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+    font-weight: 500;
+  }
+  label .hint {
+    font-weight: 400;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    opacity: 0.7;
+  }
+  input, select {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 0.9rem;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input:focus, select:focus {
+    border-color: var(--accent);
+  }
+  input[type="range"] {
+    padding: 0;
+    background: none;
+    border: none;
+    margin-top: 4px;
+  }
+  .range-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .range-row input { flex: 1; }
+  .range-val {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--accent);
+    min-width: 44px;
+    text-align: right;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 20px 0;
+  }
+  button.calc {
+    width: 100%;
+    padding: 14px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+    margin-top: 8px;
+  }
+  button.calc:hover { background: var(--accent-dim); }
+
+  /* Output */
+  .output-section {
+    margin-top: 24px;
+    grid-column: 1 / -1;
+  }
+  .hidden { display: none !important; }
+  .metric-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .metric {
+    background: var(--surface2);
+    border-radius: 6px;
+    padding: 16px;
+  }
+  .metric .label {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+  }
+  .metric .value {
+    font-size: 1.4rem;
+    font-weight: 700;
+  }
+  .metric .sub {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+  .fr-good .value { color: var(--green); }
+  .fr-ok .value { color: var(--yellow); }
+  .fr-warn .value { color: var(--orange); }
+  .fr-bad .value { color: var(--red); }
+
+  /* Bar chart */
+  .bar-chart {
+    display: flex;
+    height: 48px;
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .bar-chart div {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #fff;
+    transition: width 0.4s;
+    min-width: 0;
+  }
+  .bar-a { background: #3a7bd5; }
+  .bar-b { background: #50b88e; }
+  .bar-c { background: #e08850; }
+  .bar-legend {
+    display: flex;
+    gap: 20px;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-bottom: 24px;
+  }
+  .bar-legend span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .bar-legend .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+  }
+
+  /* Detail table */
+  .detail-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    margin-bottom: 24px;
+  }
+  .detail-table th {
+    text-align: left;
+    font-weight: 600;
+    padding: 10px 12px;
+    border-bottom: 2px solid var(--border);
+    color: var(--text-dim);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .detail-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .detail-table tr:last-child td { border-bottom: none; }
+  .detail-table .sleeve-name {
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sleeve-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .notes {
+    background: var(--surface2);
+    border-radius: 6px;
+    padding: 16px 20px;
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    line-height: 1.7;
+  }
+  .notes strong { color: var(--text); }
+  .notes ul { margin-left: 16px; margin-top: 4px; }
+  .notes li { margin-bottom: 4px; }
+
+  .rebal-section {
+    margin-top: 16px;
+  }
+  .rebal-section h3 {
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+
+  .stress-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .stress-card {
+    background: var(--surface2);
+    border-radius: 6px;
+    padding: 14px 16px;
+  }
+  .stress-card .scenario {
+    font-size: 0.8rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .stress-card .detail {
+    font-size: 0.78rem;
+    color: var(--text-dim);
+  }
+  .stress-card .result {
+    font-size: 1rem;
+    font-weight: 700;
+    margin-top: 4px;
+  }
+  .stress-pass { color: var(--green); }
+  .stress-warn { color: var(--yellow); }
+  .stress-fail { color: var(--red); }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Lifecycle Asset Allocation Calculator</h1>
+  <p class="subtitle">Balance-sheet-first portfolio construction with floor-hedge + surplus-growth decomposition</p>
+
+  <div class="layout">
+    <!-- LEFT: Inputs -->
+    <div>
+      <div class="panel">
+        <div class="panel-title"><span class="num">1</span> Balance Sheet</div>
+
+        <div class="field">
+          <label>Age</label>
+          <input type="number" id="age" value="45" min="18" max="100">
+        </div>
+        <div class="field">
+          <label>Expected Retirement Age</label>
+          <input type="number" id="retireAge" value="65" min="25" max="100">
+        </div>
+        <div class="field">
+          <label>Life Expectancy <span class="hint">(plan to age)</span></label>
+          <input type="number" id="lifeExpect" value="90" min="50" max="110">
+        </div>
+
+        <hr class="divider">
+
+        <div class="field">
+          <label>Financial Capital (W) <span class="hint">Total investable assets ($)</span></label>
+          <input type="text" id="finCapital" value="5,000,000" inputmode="numeric">
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>Taxable Portion (%)</label>
+            <input type="number" id="taxablePct" value="60" min="0" max="100">
+          </div>
+          <div class="field">
+            <label>Tax-Deferred Portion (%)</label>
+            <input type="number" id="deferredPct" value="40" min="0" max="100">
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Annual Pre-Tax Income ($) <span class="hint">Labor / business</span></label>
+          <input type="text" id="annualIncome" value="500,000" inputmode="numeric">
+        </div>
+        <div class="field">
+          <label>Income Growth Rate (% real)</label>
+          <input type="number" id="incomeGrowth" value="2" step="0.5" min="-5" max="15">
+        </div>
+        <div class="field">
+          <label>Income Type</label>
+          <select id="incomeType">
+            <option value="stable">Stable W-2 / Salary</option>
+            <option value="variable">Variable / Commission-heavy</option>
+            <option value="business">Business / Entrepreneurial</option>
+            <option value="retired">Retired / No Earned Income</option>
+          </select>
+        </div>
+
+        <hr class="divider">
+
+        <div class="field">
+          <label>Annual Essential Spending ($) <span class="hint">Real, after-tax floor</span></label>
+          <input type="text" id="essentialSpend" value="200,000" inputmode="numeric">
+        </div>
+        <div class="field">
+          <label>Committed Liabilities PV ($) <span class="hint">Tuition, property, debt, etc.</span></label>
+          <input type="text" id="liabilities" value="500,000" inputmode="numeric">
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top: 16px;">
+        <div class="panel-title"><span class="num">2</span> Background Risks & Constraints</div>
+
+        <div class="field">
+          <label>Single-Stock / Concentrated Position (% of W)</label>
+          <div class="range-row">
+            <input type="range" id="concentration" min="0" max="80" value="10">
+            <span class="range-val" id="concentrationVal">10%</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Illiquid Assets (% of W) <span class="hint">PE, real estate, private biz</span></label>
+          <div class="range-row">
+            <input type="range" id="illiquid" min="0" max="80" value="15">
+            <span class="range-val" id="illiquidVal">15%</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Embedded Unrealized Gains (% of W)</label>
+          <div class="range-row">
+            <input type="range" id="embeddedGains" min="0" max="80" value="20">
+            <span class="range-val" id="embeddedGainsVal">20%</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Max Tolerable Drawdown (%)</label>
+          <div class="range-row">
+            <input type="range" id="maxDD" min="5" max="60" value="25">
+            <span class="range-val" id="maxDDVal">25%</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Floor Confidence Level</label>
+          <select id="confidence">
+            <option value="0.90">90%</option>
+            <option value="0.95" selected>95%</option>
+            <option value="0.99">99%</option>
+          </select>
+        </div>
+      </div>
+
+      <button class="calc" onclick="calculate()">Calculate Allocation</button>
+    </div>
+
+    <!-- RIGHT: Output -->
+    <div>
+      <div id="output" class="hidden">
+        <div class="panel">
+          <div class="panel-title"><span class="num">3</span> Balance Sheet Summary</div>
+          <div class="metric-grid">
+            <div class="metric">
+              <div class="label">Financial Capital (W)</div>
+              <div class="value" id="outW"></div>
+            </div>
+            <div class="metric">
+              <div class="label">Human Capital (H)</div>
+              <div class="value" id="outH"></div>
+              <div class="sub" id="outHsub"></div>
+            </div>
+            <div class="metric">
+              <div class="label">Floor PV (L)</div>
+              <div class="value" id="outL"></div>
+            </div>
+            <div class="metric" id="frMetric">
+              <div class="label">Funded Ratio (W/L)</div>
+              <div class="value" id="outFR"></div>
+              <div class="sub" id="outFRsub"></div>
+            </div>
+            <div class="metric">
+              <div class="label">Surplus (S = W - L)</div>
+              <div class="value" id="outS"></div>
+            </div>
+            <div class="metric">
+              <div class="label">Risk Capacity Score</div>
+              <div class="value" id="outRC"></div>
+              <div class="sub" id="outRCsub"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top: 16px;">
+          <div class="panel-title"><span class="num">4</span> Sleeve Allocation</div>
+          <div class="bar-chart" id="barChart"></div>
+          <div class="bar-legend">
+            <span><span class="dot" style="background:#3a7bd5"></span> A: Reserve / Floor Hedge</span>
+            <span><span class="dot" style="background:#50b88e"></span> B: Diversifiers</span>
+            <span><span class="dot" style="background:#e08850"></span> C: Performance / Surplus Growth</span>
+          </div>
+
+          <table class="detail-table">
+            <thead>
+              <tr>
+                <th>Sleeve</th>
+                <th>Weight</th>
+                <th>Amount</th>
+                <th>Instruments</th>
+              </tr>
+            </thead>
+            <tbody id="sleeveTable"></tbody>
+          </table>
+        </div>
+
+        <div class="panel" style="margin-top: 16px;">
+          <div class="panel-title"><span class="num">5</span> Stress Tests</div>
+          <div class="stress-grid" id="stressGrid"></div>
+        </div>
+
+        <div class="panel" style="margin-top: 16px;">
+          <div class="panel-title"><span class="num">6</span> Rebalancing Policy</div>
+          <div class="notes" id="rebalNotes"></div>
+        </div>
+
+        <div class="panel" style="margin-top: 16px;">
+          <div class="panel-title"><span class="num">7</span> Construction Notes</div>
+          <div class="notes" id="constructionNotes"></div>
+        </div>
+      </div>
+
+      <div id="placeholder" class="panel" style="display:flex;align-items:center;justify-content:center;min-height:400px;">
+        <p style="color:var(--text-dim);text-align:center;">Enter your profile on the left and click<br><strong>Calculate Allocation</strong> to see results.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Sliders update display
+document.querySelectorAll('input[type="range"]').forEach(s => {
+  const valSpan = document.getElementById(s.id + 'Val');
+  s.addEventListener('input', () => { valSpan.textContent = s.value + '%'; });
+});
+
+// Format dollar inputs with commas as user types
+function parseDollar(str) { return +String(str).replace(/[^0-9.\-]/g, '') || 0; }
+function formatDollar(n) { return Math.round(n).toLocaleString('en-US'); }
+['finCapital', 'annualIncome', 'essentialSpend', 'liabilities'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => {
+    const raw = parseDollar(el.value);
+    const pos = el.selectionStart;
+    const lenBefore = el.value.length;
+    el.value = raw ? formatDollar(raw) : '';
+    const lenAfter = el.value.length;
+    el.setSelectionRange(pos + lenAfter - lenBefore, pos + lenAfter - lenBefore);
+  });
+});
+
+function fmt(n) {
+  return '$' + Math.round(n).toLocaleString('en-US');
+}
+function pct(n) { return (n * 100).toFixed(1) + '%'; }
+
+function calculate() {
+  const age = +document.getElementById('age').value;
+  const retireAge = +document.getElementById('retireAge').value;
+  const lifeExpect = +document.getElementById('lifeExpect').value;
+  const W = parseDollar(document.getElementById('finCapital').value);
+  const taxablePct = +document.getElementById('taxablePct').value / 100;
+  const annualIncome = parseDollar(document.getElementById('annualIncome').value);
+  const incomeGrowth = +document.getElementById('incomeGrowth').value / 100;
+  const incomeType = document.getElementById('incomeType').value;
+  const essentialSpend = parseDollar(document.getElementById('essentialSpend').value);
+  const liabilities = parseDollar(document.getElementById('liabilities').value);
+  const concentration = +document.getElementById('concentration').value / 100;
+  const illiquid = +document.getElementById('illiquid').value / 100;
+  const embeddedGains = +document.getElementById('embeddedGains').value / 100;
+  const maxDD = +document.getElementById('maxDD').value / 100;
+  const confidence = +document.getElementById('confidence').value;
+
+  // --- Human Capital ---
+  const workingYears = Math.max(retireAge - age, 0);
+  // Discount rate for human capital depends on income type
+  const hcDiscountRates = { stable: 0.03, variable: 0.06, business: 0.08, retired: 0 };
+  const hcDiscount = hcDiscountRates[incomeType];
+  // Income beta (how equity-like is the income)
+  const hcBeta = { stable: 0.1, variable: 0.4, business: 0.7, retired: 0 };
+  const beta = hcBeta[incomeType];
+
+  let H = 0;
+  const taxRate = 0.35; // rough blended
+  for (let t = 1; t <= workingYears; t++) {
+    const realIncome = annualIncome * Math.pow(1 + incomeGrowth, t);
+    H += realIncome * (1 - taxRate) / Math.pow(1 + hcDiscount, t);
+  }
+
+  // --- Floor PV (L) ---
+  const spendingYears = Math.max(lifeExpect - age, 1);
+  const realRate = 0.015; // real discount rate for floor
+  let floorPV = 0;
+  for (let t = 1; t <= spendingYears; t++) {
+    floorPV += essentialSpend / Math.pow(1 + realRate, t);
+  }
+  const L = floorPV + liabilities;
+
+  // --- Funded Ratio ---
+  const FR = L > 0 ? W / L : 999;
+  const S = Math.max(W - L, 0);
+
+  // --- Risk Capacity Score (0 to 100) ---
+  // Factors: FR, HC/W ratio, concentration drag, illiquidity drag, income type, drawdown tolerance
+  let rc = 0;
+  // FR contribution (0-30 points)
+  if (FR >= 2.0) rc += 30;
+  else if (FR >= 1.3) rc += 20 + 10 * (FR - 1.3) / 0.7;
+  else if (FR >= 1.0) rc += 10 + 10 * (FR - 1.0) / 0.3;
+  else rc += 10 * FR;
+
+  // Human capital contribution (0-20 points)
+  const hcRatio = H / (W + H || 1);
+  rc += hcRatio * 20 * (1 - beta); // high beta HC reduces contribution
+
+  // Drawdown tolerance (0-15 points)
+  rc += (maxDD / 0.6) * 15;
+
+  // Concentration penalty (0 to -15)
+  rc -= concentration * 15;
+
+  // Illiquidity penalty (0 to -10)
+  rc -= illiquid * 10;
+
+  // Tax friction penalty
+  rc -= embeddedGains * 5;
+
+  rc = Math.max(0, Math.min(100, rc));
+
+  // --- Sleeve Allocation ---
+  // Step 1: Reserve sizing
+  const nearTermYears = Math.min(5, spendingYears);
+  const cashReserve = essentialSpend * nearTermYears;
+
+  // Confidence-based multiplier for floor hedge
+  const confMultiplier = { 0.90: 1.0, 0.95: 1.1, 0.99: 1.25 };
+  const cm = confMultiplier[confidence] || 1.1;
+
+  let reserveTarget = Math.min(L * cm, W);
+  // Ensure at least the cash reserve is covered
+  reserveTarget = Math.max(reserveTarget, cashReserve);
+
+  let sleeveA = reserveTarget / W;
+  sleeveA = Math.min(sleeveA, 1.0);
+
+  // Step 2: Remaining goes to diversifiers + performance
+  let remaining = 1 - sleeveA;
+
+  // Performance allocation based on risk capacity
+  let perfShare; // share of remaining that goes to performance
+  if (FR < 1.0) {
+    perfShare = 0.1;
+  } else if (FR < 1.3) {
+    perfShare = 0.25 + 0.15 * (FR - 1.0) / 0.3;
+  } else if (FR < 2.0) {
+    perfShare = 0.4 + 0.3 * (FR - 1.3) / 0.7;
+  } else {
+    perfShare = 0.7 + 0.1 * Math.min((FR - 2.0) / 2.0, 1.0);
+  }
+
+  // Adjust for risk capacity
+  perfShare *= (rc / 100);
+  // Cap performance if concentration or illiquidity is high
+  const maxPerf = 1 - Math.max(concentration, illiquid);
+  perfShare = Math.min(perfShare, maxPerf);
+
+  let sleeveC = remaining * Math.min(perfShare, 0.85);
+  let sleeveB = remaining - sleeveC;
+
+  // Normalize
+  const total = sleeveA + sleeveB + sleeveC;
+  sleeveA /= total; sleeveB /= total; sleeveC /= total;
+
+  // Floor: enforce minimums
+  sleeveA = Math.max(sleeveA, 0.05);
+  sleeveB = Math.max(sleeveB, 0.05);
+  sleeveC = Math.max(sleeveC, 0.02);
+  const t2 = sleeveA + sleeveB + sleeveC;
+  sleeveA /= t2; sleeveB /= t2; sleeveC /= t2;
+
+  const amtA = W * sleeveA;
+  const amtB = W * sleeveB;
+  const amtC = W * sleeveC;
+
+  // --- Instruments ---
+  const isTaxHeavy = taxablePct > 0.5;
+  const instA = [];
+  instA.push(`Cash / T-Bills (${nearTermYears}yr liquidity): ${fmt(Math.min(cashReserve, amtA))}`);
+  if (isTaxHeavy) {
+    instA.push('Muni bond ladder (intermediate)');
+    instA.push('TIPS (inflation hedge)');
+  } else {
+    instA.push('Treasury bond ladder (intermediate)');
+    instA.push('TIPS (inflation hedge)');
+  }
+
+  const instB = [];
+  instB.push('High-quality duration (beyond reserve)');
+  if (isTaxHeavy) instB.push('Muni intermediate/long bonds');
+  instB.push('Gold / commodity exposure (inflation hedge)');
+  instB.push('Trend-following / managed futures');
+  instB.push('Low-volatility / quality equity tilt');
+
+  const instC = [];
+  instC.push('Global equity core (broad market)');
+  if (isTaxHeavy) {
+    instC.push('Direct indexing / tax-managed equity');
+    instC.push('Tax-efficient ETFs');
+  } else {
+    instC.push('Total market index funds');
+  }
+  instC.push('Credit risk premia (investment-grade+)');
+  if (illiquid < 0.3 && W > 2000000) {
+    instC.push('Select alternatives (PE/private credit, liquidity permitting)');
+  }
+
+  // --- Render ---
+  document.getElementById('placeholder').classList.add('hidden');
+  document.getElementById('output').classList.remove('hidden');
+
+  document.getElementById('outW').textContent = fmt(W);
+  document.getElementById('outH').textContent = fmt(H);
+  document.getElementById('outHsub').textContent = incomeType === 'retired'
+    ? 'No earned income'
+    : `${workingYears}yr horizon, beta=${beta.toFixed(1)}`;
+  document.getElementById('outL').textContent = fmt(L);
+
+  const frEl = document.getElementById('frMetric');
+  frEl.className = 'metric ' + (FR >= 2 ? 'fr-good' : FR >= 1.3 ? 'fr-ok' : FR >= 1 ? 'fr-warn' : 'fr-bad');
+  document.getElementById('outFR').textContent = FR.toFixed(2) + 'x';
+  document.getElementById('outFRsub').textContent =
+    FR >= 2 ? 'Well funded' : FR >= 1.3 ? 'Adequately funded' : FR >= 1 ? 'Marginally funded' : 'Underfunded';
+
+  document.getElementById('outS').textContent = S > 0 ? fmt(S) : '-' + fmt(L - W);
+  document.getElementById('outS').style.color = S > 0 ? 'var(--green)' : 'var(--red)';
+
+  document.getElementById('outRC').textContent = rc.toFixed(0) + ' / 100';
+  document.getElementById('outRCsub').textContent =
+    rc >= 70 ? 'High capacity' : rc >= 40 ? 'Moderate capacity' : 'Low capacity';
+
+  // Bar chart
+  const bar = document.getElementById('barChart');
+  bar.innerHTML = `
+    <div class="bar-a" style="width:${sleeveA*100}%">${pct(sleeveA)}</div>
+    <div class="bar-b" style="width:${sleeveB*100}%">${pct(sleeveB)}</div>
+    <div class="bar-c" style="width:${sleeveC*100}%">${pct(sleeveC)}</div>
+  `;
+
+  // Table
+  const tb = document.getElementById('sleeveTable');
+  tb.innerHTML = `
+    <tr>
+      <td><span class="sleeve-name"><span class="sleeve-dot" style="background:#3a7bd5"></span>A: Reserve / Floor Hedge</span></td>
+      <td>${pct(sleeveA)}</td>
+      <td>${fmt(amtA)}</td>
+      <td>${instA.join('<br>')}</td>
+    </tr>
+    <tr>
+      <td><span class="sleeve-name"><span class="sleeve-dot" style="background:#50b88e"></span>B: Diversifiers</span></td>
+      <td>${pct(sleeveB)}</td>
+      <td>${fmt(amtB)}</td>
+      <td>${instB.join('<br>')}</td>
+    </tr>
+    <tr>
+      <td><span class="sleeve-name"><span class="sleeve-dot" style="background:#e08850"></span>C: Performance / Surplus Growth</span></td>
+      <td>${pct(sleeveC)}</td>
+      <td>${fmt(amtC)}</td>
+      <td>${instC.join('<br>')}</td>
+    </tr>
+  `;
+
+  // Stress tests
+  const scenarios = [
+    { name: 'Equity Bear (-40%)', eqShock: -0.40, bondShock: 0.02, altShock: -0.15 },
+    { name: '2022-style (Eq -25%, Bonds -15%)', eqShock: -0.25, bondShock: -0.15, altShock: -0.05 },
+    { name: 'Stagflation (Eq -30%, Bonds -10%)', eqShock: -0.30, bondShock: -0.10, altShock: 0.05 },
+    { name: 'Deflation / Flight to Quality', eqShock: -0.35, bondShock: 0.10, altShock: -0.10 },
+  ];
+
+  const sg = document.getElementById('stressGrid');
+  sg.innerHTML = '';
+  scenarios.forEach(sc => {
+    const lossA = amtA * sc.bondShock;
+    const lossB = amtB * (sc.bondShock * 0.4 + sc.altShock * 0.6);
+    const lossC = amtC * sc.eqShock;
+    const totalLoss = lossA + lossB + lossC;
+    const drawdown = totalLoss / W;
+    const postW = W + totalLoss;
+    const postFR = L > 0 ? postW / L : 999;
+
+    let cls, label;
+    if (postFR >= 1.0 && Math.abs(drawdown) <= maxDD) {
+      cls = 'stress-pass'; label = 'Floor Funded';
+    } else if (postFR >= 0.85) {
+      cls = 'stress-warn'; label = 'Marginal';
+    } else {
+      cls = 'stress-fail'; label = 'Floor Breached';
+    }
+
+    sg.innerHTML += `
+      <div class="stress-card">
+        <div class="scenario">${sc.name}</div>
+        <div class="detail">Portfolio: ${pct(drawdown)} &nbsp;|&nbsp; Post-stress FR: ${postFR.toFixed(2)}x</div>
+        <div class="result ${cls}">${label}</div>
+      </div>
+    `;
+  });
+
+  // Rebalancing notes
+  const rebalBand = isTaxHeavy ? '7' : '5';
+  document.getElementById('rebalNotes').innerHTML = `
+    <strong>No-trade bands:</strong> &plusmn;${rebalBand}% around target sleeve weights${isTaxHeavy ? ' (wider in taxable to reduce realization)' : ''}.<br>
+    <strong>Triggers for rebalancing:</strong>
+    <ul>
+      <li>Any sleeve drifts beyond &plusmn;${rebalBand}% of target weight</li>
+      <li>Funded ratio crosses a band (below 1.0x, 1.3x, or 2.0x)</li>
+      <li>Liquidity event (IPO, business sale, large inflow/outflow)</li>
+      <li>Concentration changes materially (&gt;5% shift in single-name weight)</li>
+    </ul>
+    <strong>Tax management:</strong> ${isTaxHeavy
+      ? 'Harvest losses opportunistically. Rebalance via new contributions and dividends first. Cap annual realized gains relative to available losses.'
+      : 'Tax friction is low; rebalance toward targets freely.'
+    }
+  `;
+
+  // Construction notes
+  const notes = [];
+  if (concentration > 0.2) {
+    notes.push(`<strong>Concentration risk:</strong> ${(concentration*100).toFixed(0)}% of W is concentrated. Consider a systematic monetization plan (collars, prepaid forwards, 10b5-1 plans) to reduce over 2-3 years.`);
+  }
+  if (illiquid > 0.25) {
+    notes.push(`<strong>Illiquidity budget:</strong> ${(illiquid*100).toFixed(0)}% is illiquid. Limit new illiquid commitments until ratio drops below 25%. Keep liquid reserve fully funded.`);
+  }
+  if (FR < 1.0) {
+    notes.push(`<strong>Underfunded floor:</strong> FR is ${FR.toFixed(2)}x. Priority is to close the gap via savings, reduced spending, or extending the working horizon. Minimize performance-seeking risk.`);
+  }
+  if (embeddedGains > 0.3) {
+    notes.push(`<strong>Tax overhang:</strong> ${(embeddedGains*100).toFixed(0)}% unrealized gains. Use direct indexing and loss harvesting to offset. Spread realization over multiple tax years.`);
+  }
+  if (beta >= 0.5) {
+    notes.push(`<strong>Human capital correlation:</strong> Income is equity-like (beta=${beta.toFixed(1)}). The liquid portfolio should lean toward bonds and diversifiers to offset this.`);
+  }
+  if (incomeType === 'retired') {
+    notes.push(`<strong>No earned income:</strong> Sequence-of-returns risk is elevated. Reserve sleeve should be well-funded and drawdown plan should be disciplined.`);
+  }
+  notes.push(`<strong>Annual review:</strong> Recalculate balance sheet, floor PV, and funded ratio at least annually. Update sleeve targets after any major life event or market dislocation.`);
+
+  document.getElementById('constructionNotes').innerHTML = notes.map(n => '&bull; ' + n).join('<br><br>');
+}
+</script>
+</body>
+</html>
